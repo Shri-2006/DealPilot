@@ -51,8 +51,8 @@ This document records AI agent involvement across DealPilot's development phases
 ### Where the AI's contribution should be treated with caution
 
 - The classification/risk/scoring **rules and weights are hand-chosen heuristics** by the AI, tuned while reading the same 40 emails that are used for the demo. Agreement with the dataset is not evidence of accuracy, and **no accuracy figure is claimed**.
-- **Live Adaption inference was never executed** (no credentials; paid calls out of scope). The live path is covered only by mocked tests.
-- **The sandbox could not install dependencies**, so `pytest` and Streamlit were not run in Phase 2. The engine/provider/reply tests were executed only through a throwaway, hand-written stand-in for pydantic/pytest (outside the repository). See `HANDOFF.md` §Verification. An independent reviewer must run the real suite.
+- Claude Code used mocked Adaption responses during Phase 2. The developer tested live inference later, as described below.
+- **The sandbox could not install dependencies**, so `pytest` and Streamlit were not run in Phase 2. The engine/provider/reply tests were executed only through a throwaway, hand-written stand-in for pydantic/pytest (outside the repository). See `HANDOFF.md` §Verification. The independent review below records the subsequent pytest run.
 
 ### Limitations
 
@@ -63,7 +63,7 @@ This document records AI agent involvement across DealPilot's development phases
 
 ## Human Developer Contributions
 
-*To be documented by the project author.*
+I chose Track 1, set the project scope and coordinated the AI tools that wrote the application and tests. I managed the GitHub repository, set up the Python environment and configured Adaption. I ran the test suite locally, timed live analysis and drafting, and reviewed the results against the original email. After the payment correction, I checked that the app flagged the missing schedule and that the draft asked about it.
 
 ## Independent review — ChatGPT / Codex
 
@@ -71,8 +71,14 @@ ChatGPT helped scope Track 1 and draft the prompts for Antigravity and Claude Co
 
 The review copy restores CORS protection, binds to loopback, tightens local file exclusions, aligns the initial inbox selection with the sort order, and requests JSON for structured Adaption calls. It improves detection of compensation ceilings, currency, conditional bonuses, gifts and payment direction. It adds 17 regression cases covering unseen examples and mocked provider outputs.
 
-The final test run passed 500 cases. Provider responses were simulated. No API key was supplied and no hosted inference was performed. The developer should check live output and review the changes before submitting.
+The initial independent review ended with 500 passing cases. The reviewer used simulated provider responses and had no API key.
 
 ## Live analysis follow-up
 
-The developer ran GLM 5.2 through Adaption on the synthetic Luma Audio offer. It captured the $4,100 budget but counted an invoicing request as payment terms. ChatGPT/Codex used the reported result to reproduce the issue with a test fixture, require source evidence for payout timing, improve the drafting instructions and avoid cutting summaries mid-word. All 512 automated tests passed, including 12 new regression cases. The follow-up checks used simulated responses.
+The developer ran GLM 5.2 through Adaption on the synthetic Luma Audio offer. It captured the $4,100 budget but counted an invoicing request as payment terms. ChatGPT/Codex used the reported result to reproduce the issue with a test fixture, require source evidence for payout timing, improve the drafting instructions and avoid cutting summaries mid-word. All 512 automated tests passed, including 12 new regression cases. The automated provider checks used simulated responses.
+
+The developer then tested live analysis and drafting with Adaption GLM 5.2 on the same email. DealPilot retained the $4,100 offer, marked payment timing as missing and showed five of six readiness items complete. The editable reply asked about payment timing. This was a single example.
+
+## Final static review
+
+Antigravity (Helium, Medium effort) reviewed the code and documentation in a separate session without running the application. It identified edge cases in compensation extraction, creator preferences and drafted replies. ChatGPT reviewed those findings and prepared this documentation update.

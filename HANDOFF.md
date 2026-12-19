@@ -1,4 +1,14 @@
-# Independent verification · December 18, 2026
+# Status after the payment fix · December 18, 2026
+
+The developer ran all 512 tests successfully on Python 3.14.4 and tested live analysis and drafting with Adaption GLM 5.2. On the synthetic Luma Audio email, DealPilot retained the $4,100 fee and marked payment timing as missing. The draft asked for the payment schedule. Structured analysis requests now set `response_format` to `{"type": "json_object"}`.
+
+The generic JSON export remains separate from any official Arena submission. The Arena format was unconfirmed at the time of review.
+
+The earlier reports below record what each reviewer could verify at that stage. Their test counts, provider details and pending tasks reflect those earlier versions.
+
+---
+
+# Initial independent verification · December 18, 2026
 
 This update supersedes the pending test items in the original handoff below. It covers the reviewed copy based on commit `8e4aebd`.
 
@@ -15,7 +25,7 @@ This update supersedes the pending test items in the original handoff below. It 
 **Date:** December 18, 2026
 **Earlier phase:** Antigravity (Phase 1 — scaffolding, UI, synthetic data). Its handoff is superseded by this document; its work is summarised under "Phase 1 (unchanged)".
 
-> **Read this first — verification gap.** The Phase 2 sandbox had Python 3.14 but **no `pip`, no `ensurepip` and no network-installed packages**. Bootstrapping pip (`get-pip.py`) was blocked by the sandbox's permission policy, so **`pytest` and Streamlit were never run, and the UI was never rendered**. Everything below marked "executed" was executed through the limited means described in §Verification. First action for the reviewer: install the requirements and run `pytest` and `streamlit run app.py`.
+> **Historical Phase 2 verification gap.** The Phase 2 sandbox had Python 3.14 but **no `pip`, no `ensurepip` and no network-installed packages**. Bootstrapping pip (`get-pip.py`) was blocked by the sandbox's permission policy, so **`pytest` and Streamlit were never run, and the UI was never rendered**. Everything below marked "executed" was executed through the limited means described in §Verification. First action for the reviewer: install the requirements and run `pytest` and `streamlit run app.py`.
 
 ## 1. What now works (by design; see §Verification for what was actually executed)
 
