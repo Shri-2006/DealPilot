@@ -393,3 +393,48 @@ def test_payout_schedule_evidence(text, expected):
         assert result is None
     else:
         assert expected in result
+
+
+@pytest.mark.parametrize("claim", [
+    "The bundle and timeline look workable for my calendar.",
+    "Those dates work for me.",
+    "I’m available on February 10.",
+    "I can meet the deadline.",
+    "I've already checked my calendar.",
+    "My schedule is full.",
+    "The proposed timeline\nlooks good.",
+])
+def test_unverified_calendar_claim_uses_safe_template(profile, claim):
+    from src.data_loader import load_emails
+
+    email = next(m for m in load_emails() if m.id == "email_003")
+    provider, http = provider_with(chat(json.dumps({"body": f"Hi Nadia,\n{claim}"})))
+    d = generate_reply(email, analyze_local(email, profile), profile=profile, ai_provider=provider, use_ai=True)
+    assert len(http.calls) == 1
+    assert "no calendar access" in http.calls[0][2]["messages"][0]["content"]
+    assert d.source == "template" and claim not in d.body
+    assert any("calendar availability" in note for note in d.notes)
+    assert "check my calendar" in d.body and "$4,100" in d.body and "Net-30" in d.body
+    assert "Jan 29" in d.body and "Feb 10" in d.body
+
+
+def test_unverified_subject_also_rejected(profile):
+    email = EmailMessage(**fx.PAID_SPONSORSHIP)
+    provider, _ = provider_with(chat(json.dumps({"subject": "Availability confirmed", "body": "Thanks!"})))
+    d = generate_reply(email, analyze_local(email, profile), profile=profile, ai_provider=provider, use_ai=True)
+    assert d.source == "template" and d.subject == "Re: " + email.subject
+
+
+@pytest.mark.parametrize("body", [
+    "I'll check my calendar before confirming the January 29 draft and February 10 publication dates.",
+    "Could you confirm whether the dates are flexible?",
+    "Is a fixed fee available for the integration?",
+    "Could you let me know if the proposed payment schedule works for your team?",
+    "I'll check whether I'm available on February 10.",
+    "I'll check whether the dates work for me.",
+])
+def test_live_calendar_questions_and_pending_checks_are_allowed(profile, body):
+    email = EmailMessage(**fx.PAID_SPONSORSHIP)
+    provider, _ = provider_with(chat(json.dumps({"body": body})))
+    d = generate_reply(email, analyze_local(email, profile), profile=profile, ai_provider=provider, use_ai=True)
+    assert d.source == "live" and d.body == body

@@ -274,7 +274,7 @@ def recommend_action(category: EmailCategory, risk: RiskAssessment, deal: DealDe
     if category == EmailCategory.AMBIGUOUS_OFFER:
         return verify + "Reply asking for budget, deliverables, timeline and usage rights before investing any time." + gaps
     if not missing:
-        return verify + "Terms look complete — reply to confirm availability and request the brief and contract draft."
+        return verify + "Terms look complete — check your calendar before confirming dates and request the brief and contract draft."
     return verify + "Promising — reply with clarifying questions before committing." + gaps
 
 

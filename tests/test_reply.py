@@ -110,3 +110,8 @@ def test_drafts_are_specific_to_each_email(profile):
     b = draft(fx.UNSEEN, profile=profile)
     assert a.email_id != b.email_id and a.body != b.body
     assert "Zephyr Hydration" in b.body and "Aurora" not in b.body
+
+
+def test_decline_does_not_fabricate_calendar_review(profile):
+    d = draft(fx.PAID_SPONSORSHIP, ReplyTone.POLITE_DECLINE, profile)
+    assert "pass" in d.body and "calendar" not in d.body.lower()
