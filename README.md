@@ -151,8 +151,8 @@ Switch to **LOCAL** (default), sort is "Highest priority":
 
 ## Known Limitations
 
-- **Live Adaption inference has never been run** against the real API (no credentials were available and paid calls were out of scope). The request/response shapes follow the official docs and are covered by mocked tests only. Model-specific behaviour (e.g. whether a model reliably returns the requested JSON) is unverified.
-- **Independent review** — 500 tests passed, including 12 Streamlit AppTests. Chromium checks covered inbox navigation, drafts, custom input, export and missing credentials. These checks cover specific cases and do not estimate accuracy on real mail.
+- **Live analysis** succeeded on the Luma Audio example with Adaption GLM 5.2. The initial run treated a request for invoicing details as payment terms. DealPilot now looks for payout timing in the source text in both modes. It may miss uncommon phrasing. Automated tests simulate provider responses. Check the draft before using it.
+- **Independent review** — 512 tests passed after the payment timing fix, including 12 Streamlit AppTests. Chromium checks covered inbox navigation, drafts, custom input, export and missing credentials. These checks cover specific cases and do not estimate accuracy on real mail.
 - **No Arena schema:** see [`arena/README.md`](arena/README.md). The JSON export is generic.
 - Offline engine limits listed above; English-only; dollar/pound/euro symbols only.
 - Draft download is plain text; nothing is ever sent by email.

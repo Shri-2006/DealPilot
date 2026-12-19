@@ -337,3 +337,59 @@ def test_live_reply_is_never_used_for_suspicious_mail(profile):
     provider, http = provider_with()
     d = generate_reply(email, analysis, ReplyTone.WARM_ENTHUSIASTIC, profile, provider, use_ai=True)
     assert http.calls == [] and d.source == "template"
+
+
+def test_luma_invoicing_request_does_not_complete_live_deal(profile):
+    """Reproduce the live response seen in the Luma demonstration."""
+    from src.data_loader import load_emails
+    from src.readiness import assess_readiness
+
+    message = next(m for m in load_emails() if m.id == "email_003")
+    response = live_json(
+        summary="Luma Audio offers a bundle. " * 14,
+        deal={
+            "brand_name": "Luma Audio",
+            "guaranteed_cash_usd": 4100,
+            "deliverables": ["YouTube integration", "Desk Notes Weekly newsletter slot"],
+            "deadlines": ["Draft by Jan 29", "Live by Feb 10, 2027"],
+            "usage_rights": "60 days of organic reposting with credit",
+            "exclusivity": "No category exclusivity required",
+            "payment_terms": "Share invoicing details so legal team can issue the SOW",
+            "ambiguities": ["Payment timeline after invoicing not specified"],
+        },
+        evidence={"payment_terms": "share your invoicing details"},
+    )
+    provider, http = provider_with(chat(response), chat('{"body":"When would payment be due?"}'))
+    a = analyze_email(message, profile, provider)
+    assert a.source == AnalysisSource.LIVE
+    assert a.deal_details.payment_terms is None
+    assert "payment_terms" not in a.deal_details.evidence
+    assert assess_readiness(a.deal_details, a.category.value).score_pct == 83
+    assert "payment terms" in a.recommended_action.lower()
+    assert "Net-30" in generate_reply(message, a, profile=profile).body
+    assert len(a.summary) < 300 and "Luma" in a.summary
+    generate_reply(message, a, profile=profile, ai_provider=provider, use_ai=True)
+    assert "Ask when the brand pays" in http.calls[-1][2]["messages"][1]["content"]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Please send billing information for the SOW.", None),
+    ("Payment via wire or ACH.", None),
+    ("No upfront fee is required.", None),
+    ("Payment timeline after invoicing is not specified.", None),
+    ("We'll use the video for 60 days after publication.", None),
+    ("We do not pay upfront.", None),
+    ("We pay within 15 days of receiving your invoice.", "within 15 days"),
+    ("Payment via ACH, Net-15 after publication.", "Net-15"),
+    ("Monthly payouts via Stripe.", "Monthly payouts"),
+    ("Payment: 50% on signing and 50% Net-30.", "Net-30"),
+    ("Payment due upon delivery.", "upon delivery"),
+])
+def test_payout_schedule_evidence(text, expected):
+    from src.textrules import extract_payment_terms
+
+    result = extract_payment_terms(text)
+    if expected is None:
+        assert result is None
+    else:
+        assert expected in result

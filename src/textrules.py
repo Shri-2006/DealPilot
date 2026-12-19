@@ -859,12 +859,34 @@ def extract_exclusivity(body: str) -> Optional[str]:
     return _first_clause_matching(body, r"exclusivity|exclusive (?:rights|partner|deal|category|agreement|basis)")
 
 
+# Evidence must describe *when the creator is paid*. Invoice collection,
+# payment methods and usage durations are separate from a payout schedule.
+_PAY_TIMING = re.compile(
+    r"\bnet[ \-‑–]?\d{1,3}\b"
+    r"|\b(?:weekly|biweekly|monthly|quarterly)\s+(?:payments?|payouts?)\b"
+    r"|\b\d+\s*%\s+(?:up[ -]?front|upon|on|after|before|at)\b"
+    r"|\b(?:we (?:will |can )?pay|we'll pay|paid|payments?|payouts?|balance|fee|invoices? (?:are )?due)\b"
+    r"(?:\s+(?:is|are|due|made|processed|in full)){0,3}\s*[:\-]?\s*"
+    r"(?:up[ -]?front|weekly|monthly|quarterly|immediately|in advance"
+    r"|(?:within|in)\s+\d+\s+(?:business |calendar )?(?:days?|weeks?)"
+    r"|(?:on|upon|after|before|at|by)\s+(?:the\s+)?(?:contract |content |invoice )?"
+    r"(?:signing|signature|approval|publication|posting|delivery|receipt|launch|completion|acceptance|go[- ]live"
+    r"|\d{1,4}[-/]\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}))\b",
+    _FLAGS,
+)
+
+
 def extract_payment_terms(body: str) -> Optional[str]:
-    return _first_clause_matching(
-        body,
-        r"net[- ]?\d+|\bupfront\b|\bup front\b|\bpaid\b[^.\n]{0,25}\b(?:upon|after|on)\b|payments? via|payouts? via|\b50/50\b|\d+% (?:upon|on)\b",
-        exclude=r"deposit|verification",
-    )
+    """Retain the source sentence so a method cannot obscure a later Net term."""
+    for sentence in _sentences(body):
+        for match in _PAY_TIMING.finditer(sentence):
+            prefix = sentence[:match.start()].rstrip()
+            if re.search(r"\b(?:no|not|cannot|can't|never|don't|do not|won't|will not)(?:\s+\w+){0,2}$", prefix, _FLAGS):
+                continue
+            if re.match(r"\s+(?:deposit|verification fee|activation fee)\b", sentence[match.end():], _FLAGS):
+                continue
+            return _snip(sentence, match.start(), match.end(), 65)
+    return None
 
 
 def extract_requirements(text: str) -> List[str]:

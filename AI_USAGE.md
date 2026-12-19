@@ -72,3 +72,7 @@ ChatGPT helped scope Track 1 and draft the prompts for Antigravity and Claude Co
 The review copy restores CORS protection, binds to loopback, tightens local file exclusions, aligns the initial inbox selection with the sort order, and requests JSON for structured Adaption calls. It improves detection of compensation ceilings, currency, conditional bonuses, gifts and payment direction. It adds 17 regression cases covering unseen examples and mocked provider outputs.
 
 The final test run passed 500 cases. Provider responses were simulated. No API key was supplied and no hosted inference was performed. The developer should check live output and review the changes before submitting.
+
+## Live analysis follow-up
+
+The developer ran GLM 5.2 through Adaption on the synthetic Luma Audio offer. It captured the $4,100 budget but counted an invoicing request as payment terms. ChatGPT/Codex used the reported result to reproduce the issue with a test fixture, require source evidence for payout timing, improve the drafting instructions and avoid cutting summaries mid-word. All 512 automated tests passed, including 12 new regression cases. The follow-up checks used simulated responses.

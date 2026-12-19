@@ -32,7 +32,7 @@ from src.models import (
 )
 from src.prioritizer import analyze_local, build_summary, calculate_priority, recommend_action, score_breakdown
 from src.readiness import assess_readiness
-from src.textrules import extract_money
+from src.textrules import extract_money, extract_payment_terms
 
 MAX_BODY_CHARS = 6000
 
@@ -45,6 +45,9 @@ SYSTEM_PROMPT = (
     "Extract only facts literally stated in the email. Use null for anything not stated; NEVER guess amounts, "
     "dates or terms. Keep guaranteed cash, product retail value, affiliate commission and bonuses in their own "
     "fields — never add them together. Copy short verbatim quotes into 'evidence' for key fields. "
+    "Use payment_terms only for an explicit payout schedule. A request for invoicing details, "
+    "a payment method or an SOW is insufficient. Use null if timing is unclear. "
+    "Keep the summary under 260 characters and use only exact, contiguous quotes as evidence. "
     "Do not claim fraud is certain; say 'suspected' when evidence is only suggestive."
 )
 
@@ -175,6 +178,12 @@ def merge_live_with_guardrails(
     if len(evidence) < len(payload.evidence):
         warnings.append("Some AI-cited evidence quotes were not found verbatim in the email and were dropped.")
 
+    # Use the same source evidence for readiness, scoring and both drafts.
+    # Even a nonempty model answer may only describe how to issue an invoice.
+    payment_terms = extract_payment_terms(email.body)
+    if not payment_terms:
+        evidence.pop("payment_terms", None)
+
     deal = DealDetails(
         brand_name=d.brand_name or email.brand_name,
         contact_name=d.contact_name,
@@ -193,7 +202,7 @@ def merge_live_with_guardrails(
         campaign_requirements=_clean_list(d.campaign_requirements, 4),
         usage_rights=d.usage_rights,
         exclusivity=d.exclusivity,
-        payment_terms=d.payment_terms,
+        payment_terms=payment_terms,
         ambiguities=_clean_list(d.ambiguities),
         evidence=evidence,
     )
@@ -233,6 +242,10 @@ def merge_live_with_guardrails(
     parts, _notes, _lvl = score_breakdown(email, category, deal, risk, profile)
     priority, pscore, reason = calculate_priority(email, category, deal, risk, profile)
 
+    summary = (payload.summary or "").strip()
+    if review_amounts or not summary or len(summary) > 300:
+        summary = build_summary(category, deal, email)
+
     return EmailAnalysis(
         email_id=email.id,
         category=category,
@@ -243,7 +256,7 @@ def merge_live_with_guardrails(
         priority_score=pscore,
         priority_reason=reason,
         priority_breakdown=parts,
-        summary=build_summary(category, deal, email) if review_amounts else ((payload.summary or "").strip()[:300] or build_summary(category, deal, email)),
+        summary=summary,
         recommended_action=recommend_action(category, risk, deal),
         deal_details=deal,
         risk=risk,
