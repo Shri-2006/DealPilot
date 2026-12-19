@@ -1,0 +1,98 @@
+{
+  "creator_name": "Maya Lin",
+  "handle": "@mayalinmakes",
+  "email": "maya@mayalinmakes.example.com",
+  "niche": "Productivity, Everyday Tech & Minimalist Desk Setups",
+  "bio": "Independent creator sharing calm desk setups, practical software workflows, and honest everyday tech reviews for students and early-career professionals.",
+  "location": "Toronto, Canada",
+  "audience_demographics": {
+    "primary_age_range": "20-34",
+    "age_breakdown": {
+      "18-24": 0.34,
+      "25-34": 0.46,
+      "35-44": 0.14,
+      "45+": 0.06
+    },
+    "top_regions": [
+      { "region": "United States", "share": 0.42 },
+      { "region": "Canada", "share": 0.24 },
+      { "region": "United Kingdom", "share": 0.15 },
+      { "region": "Australia & NZ", "share": 0.08 },
+      { "region": "Other", "share": 0.11 }
+    ],
+    "interests": [
+      "Productivity software",
+      "Mechanical keyboards & peripherals",
+      "Study & remote work setups",
+      "Personal finance tools",
+      "Sustainable everyday carry"
+    ]
+  },
+  "platforms": [
+    {
+      "platform": "YouTube",
+      "handle": "@mayalinmakes",
+      "followers": 148000,
+      "avg_views": 42000,
+      "engagement_rate": 0.052
+    },
+    {
+      "platform": "Instagram",
+      "handle": "@mayalinmakes",
+      "followers": 86500,
+      "avg_views": 24000,
+      "engagement_rate": 0.041
+    },
+    {
+      "platform": "TikTok",
+      "handle": "@mayalinmakes",
+      "followers": 112000,
+      "avg_views": 38000,
+      "engagement_rate": 0.068
+    },
+    {
+      "platform": "Newsletter",
+      "handle": "Desk Notes Weekly",
+      "followers": 19400,
+      "avg_views": 9100,
+      "engagement_rate": 0.47
+    }
+  ],
+  "preferred_categories": [
+    "SaaS & productivity apps",
+    "Desk hardware & ergonomic accessories",
+    "Audio gear & webcams",
+    "Learning platforms & books",
+    "Eco-friendly carry & stationery"
+  ],
+  "excluded_categories": [
+    "Unregulated crypto or trading schemes",
+    "Payday loans or high-risk finance",
+    "Dietary supplements with unverified claims",
+    "Fast fashion hauls"
+  ],
+  "indicative_rates_usd": {
+    "youtube_integration_60s": { "min": 2500, "max": 4000 },
+    "youtube_dedicated_video": { "min": 6500, "max": 9500 },
+    "instagram_reel": { "min": 1400, "max": 2200 },
+    "instagram_story_set_3": { "min": 650, "max": 1000 },
+    "tiktok_video": { "min": 1200, "max": 1900 },
+    "newsletter_sponsored_slot": { "min": 500, "max": 850 },
+    "usage_rights_30d_paid_social": { "min": 600, "max": 1200 },
+    "exclusivity_30d_category": { "min": 800, "max": 1500 }
+  },
+  "communication_preferences": {
+    "preferred_tone": "Warm, concise, and professional",
+    "typical_response_window": "Within 24 business hours",
+    "requires_before_committing": [
+      "Clear deliverable list and platform",
+      "Confirmed budget or compensation range",
+      "Target publish timeline",
+      "Usage rights and exclusivity scope"
+    ],
+    "payment_terms": "50% upfront upon contract signing, 50% Net-30 after publish",
+    "minimum_paid_deal_usd": 750,
+    "manager_name": "Jordan Patel",
+    "manager_email": "jordan@northline-talent.example.org"
+  }
+}
