@@ -1,3 +1,13 @@
+# Independent verification · December 18, 2026
+
+This update supersedes the pending test items in the original handoff below. It covers the reviewed copy based on commit `8e4aebd`.
+
+- A clean virtual environment passed `python -m pip check` and 500 tests with `python -m pytest -q`. Versions tested include Python 3.12.16, Streamlit 1.68.0, Pydantic 2.14.4 and pytest 9.2.0.
+- The 12 Streamlit tests passed. A Chromium walkthrough also verified the $4,100 Luma bundle, the warning on the channel access request, the missing-budget draft, draft persistence, a new euro-denominated offer, 40 exported records and the missing-key warning.
+- Live inference still requires a local key and an available model. The generic JSON export does not implement a confirmed Arena schema. The ZIP contains one snapshot and cannot establish what was in earlier Git commits.
+
+---
+
 # Phase 2 → Review Handoff (`HANDOFF.md`)
 
 **From:** Claude Code (Phase 2 — AI logic, evaluation, integration)

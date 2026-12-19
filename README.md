@@ -7,8 +7,8 @@ Paste or open a brand email and DealPilot tells you, in seconds: **what it is** 
 ## What makes it more than "paste it into a chatbot"
 
 - **Deal Readiness** — a six-point checklist (compensation, deliverables, deadline, usage rights, exclusivity, payment terms) with a completeness %. The missing items are automatically turned into questions in the reply draft.
-- **Money types are never blended** — guaranteed cash, product retail value, affiliate commission, performance bonuses, ranges and add-ons are extracted separately. The dashboard total counts guaranteed cash only.
-- **Fraud guardrails that AI can't talk its way past** — deterministic checks (upfront fees, credential/code requests, risky downloads, impersonation, urgency, crypto payment, prompt-injection text…) always run; a suspicious $50,000 offer ranks below a credible $2,000 one.
+- **Separate compensation fields** — guaranteed cash, product retail value, affiliate commission, performance bonuses, ranges and add-ons are extracted separately. The dashboard total counts guaranteed cash only.
+- **Local fraud checks** — deterministic checks (upfront fees, credential/code requests, risky downloads, impersonation, urgency, crypto payment, prompt-injection text…) always run; a suspicious $50,000 offer ranks below a credible $2,000 one.
 - **Honest provenance** — every result is labelled `LOCAL`, `LIVE` or `DEMO`; deterministic or mock output is never presented as AI inference.
 
 ## Modes
@@ -23,7 +23,7 @@ Switch modes with the radio at the top of the page; `DEALPILOT_MODE` sets the in
 
 ## Setup & Installation
 
-Requires Python 3.11+ (developed on 3.14).
+Requires Python 3.11+. The review build was tested on Python 3.12.16.
 
 ### Linux / macOS
 
@@ -57,7 +57,11 @@ streamlit run app.py
 
 LOCAL mode needs no configuration.
 
+Use only synthetic or public examples. Keep personal details and private messages out of the app. The review build listens on the loopback address by default.
+
 ## Adaption AI configuration (LIVE mode)
+
+An explicit live analysis or drafting request transmits email content and relevant profile details to Adaption. The call limit applies separately to each browser session. Keep your key local and avoid exposing this demo as a public service.
 
 1. Put your key in `.env` (git-ignored): `ADAPTION_API_KEY=...`
 2. Discover the model IDs your key can use (a free `GET /models`, no inference):
@@ -96,7 +100,9 @@ For genuine opportunities the score is the sum of five bounded parts:
 
 ### Offline (LOCAL) limitations
 
-Rule-based: it can miss unusual phrasing, sarcasm, non-English text, amounts written in words ("five thousand dollars"), or deadlines like "next Friday". Compensation in non-`$£€` formats is not parsed. Contact/brand guessing relies on the sender name, brand field and signature. Fit scoring is keyword overlap, not semantic understanding. The rules were written by reading the 40 bundled emails, so **agreement with the bundled dataset is not a measure of accuracy** — no accuracy metric is claimed.
+The dashboard counts fixed USD amounts. Foreign or mixed currencies require manual confirmation. The app does no FX conversion. The live fixed-fee field requires agreement with local extraction, so it can omit valid offers. Review all drafts and dollar amounts against the original text.
+
+The rule-based engine can miss unusual phrasing, sarcasm, non-English text, amounts written in words ("five thousand dollars"), or deadlines like "next Friday". Compensation in non-`$£€` formats is not parsed. Contact/brand guessing relies on the sender name, brand field and signature. Fit scoring is keyword overlap, not semantic understanding. The rules were written by reading the 40 bundled emails, so **agreement with the bundled dataset is not a measure of accuracy** — no accuracy metric is claimed.
 
 ## Reply generation
 
@@ -141,10 +147,12 @@ Switch to **LOCAL** (default), sort is "Highest priority":
 - **Phase 1 — Antigravity (Gemini):** scaffolding, Streamlit design, the 40 synthetic emails, creator profile, demo mock analyses, Pydantic models, loader, provider-independent stubs, Phase 1 docs and loader tests.
 - **Phase 2 — Claude Code:** everything under "How the local engine works", the Adaption provider, live-analysis guardrails, reply generation, Deal Readiness, mode handling and UI wiring, exporter, tests and docs. See [`AI_USAGE.md`](AI_USAGE.md) and [`HANDOFF.md`](HANDOFF.md).
 
+- **Independent review — ChatGPT/Codex** ran the application and tests, fixed case handling and added regression coverage. See `AI_USAGE.md`.
+
 ## Known Limitations
 
 - **Live Adaption inference has never been run** against the real API (no credentials were available and paid calls were out of scope). The request/response shapes follow the official docs and are covered by mocked tests only. Model-specific behaviour (e.g. whether a model reliably returns the requested JSON) is unverified.
-- **Verification gap:** see `HANDOFF.md` §Verification for exactly what was and was not executed in the Phase 2 sandbox (no `pytest` or Streamlit launch there).
+- **Independent review** — 500 tests passed, including 12 Streamlit AppTests. Chromium checks covered inbox navigation, drafts, custom input, export and missing credentials. These checks cover specific cases and do not estimate accuracy on real mail.
 - **No Arena schema:** see [`arena/README.md`](arena/README.md). The JSON export is generic.
 - Offline engine limits listed above; English-only; dollar/pound/euro symbols only.
 - Draft download is plain text; nothing is ever sent by email.

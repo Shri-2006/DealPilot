@@ -103,6 +103,10 @@ def _classify_money(left: str, right: str) -> Tuple[str, Optional[str]]:
         return "requested_payment", period
     if re.search(r"^\s*(?:usd\s*)?(?:per|/)\s*(?:story|slide|post|video|reel|word|view|click|1k|thousand|1,000)", r):
         return "per_unit", period
+    if re.search(r"\b(?:buy|purchase|send)\b", lt) and re.match(r"\s*gift[ -]?card", r):
+        return "requested_payment", period
+    if re.search(r"\b(?:up to|maximum of|at most|as much as)\s*$", lt):
+        return "ceiling", period
     if re.search(r"\b(?:discount|usually|regularly|normally|only)\b", lt):
         return "price_charged", period
     if re.search(
@@ -111,7 +115,7 @@ def _classify_money(left: str, right: str) -> Tuple[str, Optional[str]]:
         return "product_value", period
     if re.search(r"average order|avg\.? order|per (?:order|sale|conversion)|order value|\bminimum\b|priced (?:at|between|from)", both):
         return "order_ref", period
-    if re.search(r"\bbonus\b", both):
+    if re.search(r"\bbonus\b", lt) or re.match(r"^\W*(?:usd\s*)?(?:performance\s+)?bonus\b", r):
         return "bonus", period
     if re.search(r"\b(?:bringing the total|total (?:would be|to|of))\b", lt):
         return "alt_total", period
@@ -121,7 +125,7 @@ def _classify_money(left: str, right: str) -> Tuple[str, Optional[str]]:
         return "prior_quote", period
     if re.search(r"\b(?:milestone|installment|first payment)\b", both):
         return "milestone", period
-    if re.search(r"^\W*(?:usd\s*)?(?:total|in total)\b", r) or re.search(r"\btotal\b\W*(?:budget|fee|compensation)?\W*$", lt):
+    if re.search(r"^\W*(?:usd\s*)?(?:total|in total)\b", r) or re.search(r"\btotal\b\W*(?:budget|fee|compensation)?\W*(?:is\s*)?$", lt):
         return "total", period
     return "fee", period
 
@@ -145,8 +149,13 @@ def extract_money(text: str) -> List[Money]:
         right = re.split(r"[.;!?\n]", right_raw)[0]
         kind, period = _classify_money(left, right)
         ccy = _SYMBOL_CCY.get(m.group("sym"), "USD")
-        if ccy == "USD" and re.match(r"\s*CAD\b", text[m.end() : m.end() + 6], _FLAGS):
-            ccy = "CAD"
+        if ccy == "USD":
+            code = re.match(r"\s*(CAD|AUD|NZD|SGD|HKD|MXN)\b", right, _FLAGS) or re.search(
+                r"\b(CAD|AUD|NZD|SGD|HKD|MXN|CA|AU|NZ|SG|HK|[CA](?=$))\s*$", left_raw)
+            if code:
+                token = code.group(1).upper()
+                ccy = {"C": "CAD", "CA": "CAD", "A": "AUD", "AU": "AUD", "NZ": "NZD",
+                       "SG": "SGD", "HK": "HKD"}.get(token, token)
         results.append(
             Money(lo, hi, kind, left, right, m.start(), m.end(), currency=ccy, period=period)
         )
@@ -161,7 +170,7 @@ def extract_commission(text: str) -> Optional[str]:
     """Return the first affiliate/commission/revenue-share clause, if any."""
     for m in _PCT_RE.finditer(text):
         around = text[max(0, m.start() - 30) : m.end() + 45].lower()
-        if re.search(r"commission|revenue share|rev share|royalt|sales share", around) and not re.search(
+        if re.search(r"commission|revenue share|rev share|royalt|sales share|per sale", around) and not re.search(
             r"discount|% off|upfront|up front|net-?\d", around[20:60]
         ):
             clause = re.split(r"[.;\n?!]", text[m.start() :])[0].strip()
@@ -201,7 +210,7 @@ def analyze_compensation(text: str) -> Compensation:
     comp.commission = extract_commission(text)
 
     fees = [m for m in mentions if m.kind in ("fee", "total")]
-    totals = [m for m in fees if m.kind == "total"]
+    totals = [m for m in fees if m.kind == "total" and not m.value_hi]
     prods = [m for m in mentions if m.kind == "product_value"]
     bonuses = [m for m in mentions if m.kind == "bonus"]
     addons = [m for m in mentions if m.kind == "addon"]
@@ -286,6 +295,22 @@ def analyze_compensation(text: str) -> Compensation:
             f"Only a previously discussed figure ({_usd(prior[0].value)}) is mentioned — current offer not restated."
         )
 
+    for m in mentions:
+        if m.kind == "ceiling":
+            parts.append(f"up to {_usd(m.value)} (maximum only)")
+            comp.ambiguities.append("A maximum payout does not establish a guaranteed fee.")
+            evidence_m = evidence_m or m
+    # USD fields feed the dashboard, priority score and reply. Never relabel
+    # foreign amounts as USD or implicitly convert mixed-currency quotes.
+    if any(m.currency != "USD" for m in mentions):
+        currencies = sorted({m.currency for m in mentions})
+        comp.currency = currencies[0] if len(currencies) == 1 else "mixed"
+        comp.guaranteed = comp.cash_min = comp.cash_max = None
+        comp.product_value = comp.bonus = None
+        comp.ctype = "currency_review"
+        parts = [f"{m.currency} {text[m.start:m.end]}" for m in mentions]
+        parts.append("confirm currency and terms before comparing fees")
+        comp.ambiguities.append("Original currency retained. No exchange rate applied.")
     comp.summary = "; ".join(parts) if parts else None
     if evidence_m is not None:
         comp.evidence = _snip(text, evidence_m.start, evidence_m.end, 45)
@@ -344,7 +369,9 @@ _RISK_PATTERNS: List[Tuple[str, str, int, bool, List[str]]] = [
         True,
         [
             r"\b(?:refundable|verification|processing|activation|registration|clearance|insurance)\b[^.\n]{0,25}\b(?:deposit|fee)\b",
-            r"\b(?:send|pay|wire|transfer)\b[^.\n]{0,40}\$\s?\d[\d,]*[^.\n]{0,30}\b(?:deposit|fee|to (?:unlock|release|verify|activate|secure))",
+            r"\b(?:send|pay|wire|transfer)\b[^.\n]{0,40}\$\s?\d[\d,]*[^.\n]{0,30}\b(?:deposit|to (?:unlock|release|verify|activate|secure))",
+            r"\b(?:please|must|you (?:should|need to))\s+(?:pay|send|wire|transfer)\b[^.\n]{0,45}\bfee\b",
+            r"\b(?:buy|purchase|send|provide)\b[^.\n]{0,40}\bgift[ -]?cards?\b[^.\n]{0,60}\b(?:first|codes?|pins?|activate|release|verify|unlock)\b",
             r"\byou (?:will )?(?:need|have) to pay\b",
         ],
     ),
@@ -485,7 +512,7 @@ def domain_stem(email_addr: str) -> str:
     """Return the registrable-name stem of a sender address.
 
     ``a@notion-sponsors-hq.example.invalid`` -> ``notion-sponsors-hq``;
-    ``a@mail.youtube.com`` -> ``youtube``. Reserved example domains are *not*
+    ``a@mail.youtube.example.com`` -> ``youtube``. Reserved example domains are *not*
     treated as suspicious by themselves — only used to find the stem.
     """
     if "@" not in email_addr:
@@ -742,7 +769,7 @@ _PROSE_DELIV_RE = re.compile(
     r"\b(one|a|an|two|three|four|\d+)\s+"
     r"((?:dedicated\s+|\d+[- ]?(?:s|sec|second|min|minute)s?\s+|mid-roll\s+|short[- ]form\s+|\d+[–-]\d+\s?(?:s|min|minute)\w*\s+)*"
     r"(?:(?:youtube|tiktok|instagram|ig|newsletter)\s+(?:video|integration|reel|story(?: set)?|stories|slot|mention|sponsorship|post)s?"
-    r"|(?:short|long)[- ]form videos?))",
+    r"|(?:short|long)[- ]form videos?|tiktoks?|reels?|sponsored videos?)\b)",
     _FLAGS,
 )
 _NUM_WORDS = {"one": "1", "a": "1", "an": "1", "two": "2", "three": "3", "four": "4"}
@@ -974,7 +1001,7 @@ def _decide_category(
         n = len(_AMBASSADOR_RE.findall(text))
         return "ambassador_partnership", _clamp(0.65 + 0.07 * n), "Long-term / retainer-style programme with recurring deliverables.", "retainer" if re.search(r"retainer|per quarter|/month", text, _FLAGS) else "long_term"
 
-    cash = comp.guaranteed is not None or comp.cash_min is not None or comp.ctype == "recurring_unspecified_term"
+    cash = comp.has_cash_offer
     if cash:
         sub = "cash_with_product" if comp.product_value else "cash_range" if comp.cash_min is not None and comp.guaranteed is None else "flat_fee"
         return "paid_sponsorship", _clamp(0.7 + (0.1 if comp.guaranteed else 0.0) + (0.08 if extract_deliverables(text) else 0)), (

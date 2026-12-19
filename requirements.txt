@@ -1,5 +1,5 @@
 # Runtime
-streamlit>=1.38.0
+streamlit>=1.52.0,<2
 pydantic>=2.8.0
 python-dotenv>=1.0.1
 # pandas is pulled in by Streamlit; listed for explicitness (dataframes in the profile tab).

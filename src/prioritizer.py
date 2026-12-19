@@ -154,6 +154,8 @@ def score_breakdown(
             if basis < min_deal:
                 notes.append(f"cash ${basis:,.0f} is below your ${min_deal:,.0f} minimum")
             cash_note = f"cash ${basis:,.0f}" + (" (low end of range)" if deal.estimated_value_usd is None else "")
+        elif deal.compensation_type == "currency_review":
+            value, cash_note = 2.0, "currency needs confirmation"
         elif deal.commission_summary:
             value, cash_note = (11.0 if deal.performance_bonus_usd else 8.0), "commission only (not guaranteed)"
         elif deal.product_value_usd is not None or category == EmailCategory.PRODUCT_GIFTING:

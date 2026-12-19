@@ -32,6 +32,7 @@ from src.models import (
 )
 from src.prioritizer import analyze_local, build_summary, calculate_priority, recommend_action, score_breakdown
 from src.readiness import assess_readiness
+from src.textrules import extract_money
 
 MAX_BODY_CHARS = 6000
 
@@ -49,7 +50,7 @@ SYSTEM_PROMPT = (
 
 
 class LiveDeal(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
 
     brand_name: Optional[str] = None
     contact_name: Optional[str] = None
@@ -117,17 +118,6 @@ def build_prompt(email: EmailMessage, profile: Optional[CreatorProfile]) -> str:
     )
 
 
-def _numbers_in(text: str) -> set:
-    nums = set()
-    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)(\s?[kK]\b)?", text):
-        try:
-            v = float(m.group(1).replace(",", ""))
-        except ValueError:
-            continue
-        nums.add(v * 1000 if m.group(2) else v)
-    return nums
-
-
 def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
@@ -146,26 +136,40 @@ def merge_live_with_guardrails(
     """Combine validated model output with deterministic safeguards."""
     warnings: List[str] = []
     text = f"{email.subject}\n{email.body}"
-    present = _numbers_in(text)
+    mentions = extract_money(text)
+    # Match currency-bearing amounts only. Dates, counts and percentages
+    # are never evidence for a USD fee.
+    present = {n for m in mentions if m.currency == "USD"
+               for n in (m.value, m.value_hi) if n is not None}
+    fixed = {m.value for m in mentions if m.currency == "USD" and m.kind in ("fee", "total")
+             and not m.periodic and m.value_hi is None}
+    d = payload.deal
+    foreign = d.currency.upper().strip() != "USD" or any(m.currency != "USD" for m in mentions)
 
     def money(name: str, v: Optional[float]) -> Optional[float]:
         if v is None:
             return None
+        if foreign:
+            warnings.append(f"Excluded {name} from USD fields until the currency is confirmed.")
+            return None
         if v in present:
+            if name == "guaranteed cash" and (v not in fixed or v != local.deal_details.estimated_value_usd):
+                warnings.append("Could not verify a fixed USD fee. Confirm the compensation terms.")
+                return None
             return v
         warnings.append(f"Discarded AI-reported {name} ({v:,.0f}) because that amount does not appear in the email.")
         return None
 
-    d = payload.deal
     cash = money("guaranteed cash", d.guaranteed_cash_usd)
     cmin = money("minimum cash", d.cash_min_usd)
     cmax = money("maximum cash", d.cash_max_usd)
     prod = money("product value", d.product_value_usd)
     bonus = money("bonus", d.performance_bonus_usd)
-    if cmin is not None and cmax is not None and cmax < cmin:
+    if (cmin is None) != (cmax is None) or (cmin is not None and cmax < cmin):
         cmin = cmax = None
         warnings.append("Discarded an inconsistent AI cash range.")
 
+    review_amounts = foreign or bool(warnings) or local.risk.level in (RiskLevel.HIGH, RiskLevel.CRITICAL)
     haystack = _norm(text)
     evidence = {k: v for k, v in payload.evidence.items() if v and _norm(v) in haystack}
     if len(evidence) < len(payload.evidence):
@@ -174,15 +178,15 @@ def merge_live_with_guardrails(
     deal = DealDetails(
         brand_name=d.brand_name or email.brand_name,
         contact_name=d.contact_name,
-        compensation_summary=(d.compensation_summary or None),
-        compensation_type=d.compensation_type or "unknown",
+        compensation_summary=local.deal_details.compensation_summary if review_amounts else d.compensation_summary,
+        compensation_type=local.deal_details.compensation_type if review_amounts else d.compensation_type or "unknown",
         estimated_value_usd=cash,
         cash_min_usd=cmin,
         cash_max_usd=cmax,
         product_value_usd=prod,
         commission_summary=d.commission_summary,
         performance_bonus_usd=bonus,
-        currency=d.currency or "USD",
+        currency=local.deal_details.currency if local.deal_details.currency != "USD" else d.currency or "USD",
         deliverables=_clean_list(d.deliverables),
         platforms=_clean_list(d.platforms, 6, 40),
         deadlines=_clean_list(d.deadlines, 6),
@@ -233,13 +237,13 @@ def merge_live_with_guardrails(
         email_id=email.id,
         category=category,
         category_confidence=None,  # the model reported none; we do not invent one
-        category_explanation=(payload.category_explanation or "")[:300],
+        category_explanation=local.category_explanation if local_risky else (payload.category_explanation or "")[:300],
         subtype=local.subtype if category == local.category else None,
         priority=priority,
         priority_score=pscore,
         priority_reason=reason,
         priority_breakdown=parts,
-        summary=((payload.summary or "").strip()[:300] or build_summary(category, deal, email)),
+        summary=build_summary(category, deal, email) if review_amounts else ((payload.summary or "").strip()[:300] or build_summary(category, deal, email)),
         recommended_action=recommend_action(category, risk, deal),
         deal_details=deal,
         risk=risk,

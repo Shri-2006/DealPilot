@@ -26,6 +26,8 @@ def assess_readiness(deal: DealDetails, category: str) -> DealReadiness:
     # Compensation
     if deal.estimated_value_usd is not None:
         comp = ("specified", "")
+    elif deal.compensation_type == "currency_review":
+        comp = ("partial", "confirm the amount and settlement currency")
     elif deal.cash_min_usd is not None or deal.commission_summary or deal.product_value_usd is not None:
         comp = ("partial" if not (gifting or affiliate) else "specified", "range / commission / product only — no fixed cash fee")
     elif gifting:

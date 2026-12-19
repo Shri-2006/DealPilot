@@ -130,7 +130,7 @@ def compute_dashboard_metrics(
         if a.category in OPPORTUNITY_CATEGORIES:
             partnerships += 1
             d = a.deal_details
-            if d.estimated_value_usd:
+            if d.estimated_value_usd and d.currency.upper() == "USD":
                 stated_cash += d.estimated_value_usd
             elif d.cash_min_usd or d.commission_summary:
                 excluded_offers += 1
@@ -159,12 +159,12 @@ def render_dashboard_summary(
     cols = st.columns(4, gap="medium")
     kpis = [
         ("Total Emails", f"{int(m['total'])}", source_sub),
-        ("Potential Partnerships", f"{int(m['partnerships'])}", "Genuine offers, excluding flagged"),
+        ("Potential Partnerships", f"{int(m['partnerships'])}", "Unflagged opportunities"),
         ("Flagged Messages", f"{int(m['flagged'])}", "High-risk: suspected scam / phishing"),
         (
             "Stated Cash Offers",
             f"${m['stated_cash']:,.0f}",
-            f"Guaranteed fees only · {int(m['excluded_offers'])} range/commission offers not counted",
+            "Guaranteed fees only · USD",
         ),
     ]
     for col, (label, value, sub) in zip(cols, kpis):
@@ -333,7 +333,7 @@ def render_email_detail(
                     <div class="dp-field-value">{escape(deal.compensation_summary or "Not specified")}</div>
                 </div>
                 <div>
-                    <div class="dp-field-label">Guaranteed Cash (stated)</div>
+                    <div class="dp-field-label">Stated fixed fees (USD)</div>
                     <div class="dp-field-value">{escape(format_currency(deal.estimated_value_usd) if deal.estimated_value_usd is not None else "None stated")}</div>
                 </div>
                 <div>
@@ -483,14 +483,14 @@ def render_reply_assistant(
             key=keys["tone"],
         )
     with ctrl_col2:
-        generate_clicked = st.button("Generate Reply", key=f"gen_{keys['body']}", type="primary", use_container_width=True)
+        generate_clicked = st.button("Generate Reply", key=f"gen_{keys['body']}", type="primary", width="stretch")
     live_clicked = False
     if live_button:
         with ctrl_col3:
             live_clicked = st.button(
                 "Draft with AI",
                 key=f"gen_live_{keys['body']}",
-                use_container_width=True,
+                width="stretch",
                 disabled=not live_allowed,
                 help="Makes one Adaption AI request." if live_allowed else "Live call limit reached for this session.",
             )
@@ -501,7 +501,7 @@ def render_reply_assistant(
         st.session_state[keys["notes"]] = draft
         st.session_state[keys["meta"]] = {"tone": selected_tone, "text": draft.body}
 
-    if live_clicked:
+    if live_clicked and live_allowed:
         if on_live_call:
             on_live_call()
         with st.spinner("Drafting with Adaption AI…"):
@@ -543,8 +543,8 @@ def render_reply_assistant(
     action_col1, action_col2, action_col3 = st.columns([1, 1, 2])
     with action_col1:
         download_payload = (
-            f"To: {email.sender_email}\n"
-            f"Subject: {st.session_state.get(keys['subject'], '')}\n\n"
+            f"To: {' '.join(email.sender_email.splitlines())}\n"
+            f"Subject: {' '.join(st.session_state.get(keys['subject'], '').splitlines())}\n\n"
             f"{edited_body}\n"
         )
         st.download_button(
@@ -552,11 +552,11 @@ def render_reply_assistant(
             data=download_payload,
             file_name=f"reply_{email.id}.txt",
             mime="text/plain",
-            use_container_width=True,
+            width="stretch",
             key=f"dl_{keys['body']}",
         )
     with action_col2:
-        show_copy = st.button("Copy View", key=f"copy_{keys['body']}", use_container_width=True)
+        show_copy = st.button("Copy View", key=f"copy_{keys['body']}", width="stretch")
     with action_col3:
         st.caption("Drafts are never sent automatically.")
 
@@ -602,7 +602,7 @@ def render_creator_profile(profile: Optional[CreatorProfile]) -> None:
                 }
                 for p in profile.platforms
             ]
-            st.dataframe(rows, use_container_width=True, hide_index=True)
+            st.dataframe(rows, width="stretch", hide_index=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.markdown(
@@ -633,7 +633,7 @@ def render_creator_profile(profile: Optional[CreatorProfile]) -> None:
                 }
                 for key, val in profile.indicative_rates_usd.items()
             ]
-            st.dataframe(rate_rows, use_container_width=True, hide_index=True)
+            st.dataframe(rate_rows, width="stretch", hide_index=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
         demographics = profile.audience_demographics

@@ -44,7 +44,7 @@ load_dotenv()
 
 st.set_page_config(
     page_title="DealPilot — Brand Partnership Inbox",
-    page_icon="DP",
+    page_icon="✉️",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -97,7 +97,7 @@ def _init_session_state() -> None:
     ss.setdefault("custom_analysis", None)
     ss.setdefault("custom_msgs", [])
     if "selected_email_id" not in ss:
-        ss["selected_email_id"] = ss["emails"][0].id if ss["emails"] else None
+        ss["selected_email_id"] = None  # select the first sorted result
 
 
 def _provider() -> AIProvider:
@@ -110,6 +110,7 @@ def _live_key(email: EmailMessage, profile: Optional[CreatorProfile]) -> str:
     for part in (
         email.sender_name,
         email.sender_email,
+        email.brand_name,
         email.subject,
         email.body,
         getattr(_provider(), "model", ""),
@@ -203,19 +204,20 @@ def _render_live_controls(email: EmailMessage, profile: Optional[CreatorProfile]
             key=f"live_btn_{email.id}",
             type="secondary" if cached else "primary",
             disabled=remaining <= 0,
-            use_container_width=True,
+            width="stretch",
         )
     with col_note:
         st.caption(
             ("Live result shown below. " if cached else "Showing local analysis. ")
             + f"One request per click · cached · {remaining} live calls left this session."
         )
-    if clicked:
+    if clicked and _live_remaining() > 0:
         result = _run_live(email, profile)
         if result.source == AnalysisSource.LIVE:
             ss["live_cache"][key] = result
             ss["live_msgs"].pop(email.id, None)
         else:
+            ss["live_cache"].pop(key, None)
             ss["live_msgs"][email.id] = result.warnings or ["Live analysis did not complete."]
         st.rerun()
     for msg in ss["live_msgs"].get(email.id, []):
@@ -315,7 +317,7 @@ def _render_inbox_tab(
                         "Selected" if is_selected else "Open",
                         key=f"select_{email.id}",
                         type="primary" if is_selected else "secondary",
-                        use_container_width=True,
+                        width="stretch",
                         disabled=is_selected,
                     ):
                         st.session_state["selected_email_id"] = email.id
@@ -345,8 +347,8 @@ def _render_inbox_tab(
 # --------------------------------------------------------------------------
 
 
-def _custom_email_id(sender_name: str, sender_email: str, subject: str, body: str) -> str:
-    digest = hashlib.sha1(f"{sender_name}|{sender_email}|{subject}|{body}".encode("utf-8")).hexdigest()[:8]
+def _custom_email_id(sender_name: str, sender_email: str, subject: str, body: str, brand: str) -> str:
+    digest = hashlib.sha256(repr((sender_name, sender_email, subject, body, brand)).encode()).hexdigest()[:24]
     return f"custom_{digest}"
 
 
@@ -357,9 +359,8 @@ def _render_custom_analysis_tab(profile: Optional[CreatorProfile], mode: AppMode
         <div class="dp-card">
             <div class="dp-card-header">Analyze Any Email</div>
             <p class="dp-muted-note" style="margin-bottom:0;">
-                Paste any brand email (fictional or real — nothing leaves this app unless you
-                press the live-AI button). The local engine analyses the actual text: category,
-                deal terms, fraud indicators, priority and a draft reply.
+                Use a fictional or public email without private details. Local analysis runs here.
+                Choosing AI analysis or drafting sends the message to Adaption.
             </p>
         </div>
         """,
@@ -404,14 +405,14 @@ def _render_custom_analysis_tab(profile: Optional[CreatorProfile], mode: AppMode
             st.warning("Please enter at least a subject or an email body before analyzing.")
         else:
             custom_msg = EmailMessage(
-                id=_custom_email_id(sender_name, sender_email, subject, body),
+                id=_custom_email_id(sender_name, sender_email, subject, body, brand_name),
                 sender_name=sender_name.strip() or "Unknown Sender",
                 sender_email=sender_email.strip(),
                 brand_name=brand_name.strip() or None,
                 subject=subject.strip() or "(No subject)",
                 body=body.strip()[:MAX_CUSTOM_BODY_CHARS],
             )
-            if live_submit:
+            if live_submit and _live_remaining() > 0:
                 result = _run_live(custom_msg, profile)
             else:
                 result = _safe_local(custom_msg, profile)
@@ -420,6 +421,8 @@ def _render_custom_analysis_tab(profile: Optional[CreatorProfile], mode: AppMode
 
     preview_msg = st.session_state.get("custom_email")
     preview_analysis = st.session_state.get("custom_analysis")
+    if preview_msg and preview_analysis and mode == AppMode.LOCAL and preview_analysis.source == AnalysisSource.LIVE:
+        preview_analysis = _safe_local(preview_msg, profile)
     if preview_msg and preview_analysis:
         st.divider()
         render_email_detail(preview_msg, preview_analysis)

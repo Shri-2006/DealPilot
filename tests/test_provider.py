@@ -91,6 +91,7 @@ def test_live_analysis_makes_exactly_one_request_and_is_labelled_live(profile):
     assert len(http.calls) == 1
     method, url, payload, timeout = http.calls[0]
     assert method == "POST" and url.endswith("/chat/completions")
+    assert payload["response_format"] == {"type": "json_object"}
     assert payload["model"] == "test-model" and payload["temperature"] == 0.0
     assert timeout <= 120
     assert payload["messages"][0]["role"] == "system" and "UNTRUSTED" in payload["messages"][0]["content"]

@@ -64,3 +64,11 @@ This document records AI agent involvement across DealPilot's development phases
 ## Human Developer Contributions
 
 *To be documented by the project author.*
+
+## Independent review — ChatGPT / Codex
+
+ChatGPT helped scope Track 1 and draft the prompts for Antigravity and Claude Code. Codex inspected the GitHub snapshot and ran the actual project with pytest, Pydantic, Streamlit and Chromium. The original suite reported 481 passes and two form-test failures. The tests now submit pending values in the same interaction as the button click.
+
+The review copy restores CORS protection, binds to loopback, tightens local file exclusions, aligns the initial inbox selection with the sort order, and requests JSON for structured Adaption calls. It improves detection of compensation ceilings, currency, conditional bonuses, gifts and payment direction. It adds 17 regression cases covering unseen examples and mocked provider outputs.
+
+The final test run passed 500 cases. Provider responses were simulated. No API key was supplied and no hosted inference was performed. The developer should check live output and review the changes before submitting.

@@ -61,6 +61,7 @@ CUSTOM_CSS = """
         font-weight: 700;
         color: #0F172A;
         margin: 0;
+        padding: 0 !important;
         line-height: 1.2;
     }
 
@@ -91,7 +92,7 @@ CUSTOM_CSS = """
         border: 1px solid #E2E8F0;
         border-radius: 10px;
         padding: 0.9rem 1.05rem;
-        height: 100%;
+        min-height: 7.25rem;
     }
 
     .dp-kpi-label {

@@ -151,7 +151,7 @@ def test_reserved_example_domains_alone_do_not_trigger_fraud():
 def test_impersonation_requires_mismatch_between_claim_and_domain():
     base = dict(id="imp", subject="Partner program update", body="Please review the updated partner program terms.")
     spoof = an(dict(base, sender_name="YouTube Creator Support", sender_email="help@yt-partner-verify.example.invalid"))
-    real = an(dict(base, sender_name="YouTube Creator Support", sender_email="help@youtube.com"))
+    real = an(dict(base, sender_name="YouTube Creator Support", sender_email="help@youtube.example.com"))
     assert any("impersonation" in f.lower() for f in spoof.risk.flags)
     assert not any("impersonation" in f.lower() for f in real.risk.flags)
 

@@ -218,7 +218,7 @@ class AdaptionProvider(AIProvider):
             "\n\nReturn ONLY one JSON object that matches this JSON schema. "
             "No prose, no markdown fences.\nSchema:\n" + json.dumps(schema, separators=(",", ":"))
         )
-        data = self._chat(prompt, sys_prompt.strip(), temperature)
+        data = self._chat(prompt, sys_prompt.strip(), temperature, structured=True)
         text = self._content(data)
         return self._envelope(data, structured=extract_json_object(text))
 
@@ -234,7 +234,7 @@ class AdaptionProvider(AIProvider):
 
     # -- internals --------------------------------------------------------
 
-    def _chat(self, prompt: str, system_prompt: Optional[str], temperature: float) -> Dict[str, Any]:
+    def _chat(self, prompt: str, system_prompt: Optional[str], temperature: float, *, structured: bool = False) -> Dict[str, Any]:
         if not self._api_key:
             raise AIConfigError("ADAPTION_API_KEY is not set. Add it to your .env file.")
         if not self.model:
@@ -251,6 +251,8 @@ class AdaptionProvider(AIProvider):
             "temperature": max(0.0, min(2.0, float(temperature))),
             "max_tokens": 1500,
         }
+        if structured:
+            payload["response_format"] = {"type": "json_object"}
         return self._http("POST", f"{self.base_url}/chat/completions", payload, self.timeout)
 
     @staticmethod
@@ -282,12 +284,13 @@ class AdaptionProvider(AIProvider):
             data=body,
             method=method,
             headers={
-                "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
                 "User-Agent": "dealpilot/0.2",
             },
         )
+        # Do not forward the bearer token if the service redirects.
+        req.add_unredirected_header("Authorization", f"Bearer {self._api_key}")
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (https enforced above)
                 raw = resp.read(MAX_RESPONSE_BYTES + 1)

@@ -34,3 +34,11 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local agent settings, credentials and exported analyses
+.claude/settings.local.json
+.envrc
+*.pem
+*.key
+dealpilot_analysis_*.json
+reply_*.txt

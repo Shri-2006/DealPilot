@@ -78,7 +78,7 @@ def test_search_and_filters(monkeypatch):
 
 def test_selecting_an_email_updates_analysis_and_reply(monkeypatch):
     at = run_app(monkeypatch)
-    at.text_input(key="search_query").set_value("").run()
+    click(at, key="select_email_001")
     click(at, key="select_email_003")
     assert at.session_state["selected_email_id"] == "email_003"
     assert "Luma PodMic Mini" in md(at)
@@ -94,7 +94,7 @@ def test_selecting_an_email_updates_analysis_and_reply(monkeypatch):
 
 def test_user_edits_survive_switching_emails(monkeypatch):
     at = run_app(monkeypatch)
-    click(at, key="select_email_003")
+    assert at.session_state["selected_email_id"] == "email_003"
     at.text_area(key="draft_body_email_003__local").set_value("MY EDITED DRAFT").run()
     click(at, key="select_email_001")
     click(at, key="select_email_003")
@@ -114,7 +114,7 @@ def test_custom_email_gets_real_analysis(monkeypatch):
     at.text_input(key="custom_sender_email").set_value(fx.UPFRONT_PAYMENT["sender_email"])
     at.text_input(key="custom_subject").set_value(fx.UPFRONT_PAYMENT["subject"])
     at.text_area(key="custom_body").set_value(fx.UPFRONT_PAYMENT["body"])
-    at.run()
+    # Submit all pending form changes together, as the browser does.
     click(at, label="Analyze Email")
     result = at.session_state["custom_analysis"]
     assert result.category == EmailCategory.SUSPICIOUS_OFFER and result.source == AnalysisSource.LOCAL
@@ -125,7 +125,7 @@ def test_custom_email_legit_offer_and_unseen_content(monkeypatch):
     at = run_app(monkeypatch)
     at.text_input(key="custom_subject").set_value(fx.UNSEEN["subject"])
     at.text_area(key="custom_body").set_value(fx.UNSEEN["body"])
-    at.run()
+    # Submit all pending form changes together, as the browser does.
     click(at, label="Analyze Email")
     result = at.session_state["custom_analysis"]
     assert result.category == EmailCategory.PAID_SPONSORSHIP
